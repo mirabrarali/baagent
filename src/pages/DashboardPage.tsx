@@ -4,7 +4,11 @@ import { useProjects } from '@/hooks/useProjects';
 import { useAuth } from '@/contexts/AuthContext';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Progress } from '@/components/ui/progress';
+import { useKeyboardShortcuts } from '@/hooks/use-keyboard-shortcuts';
+import { DashboardStatSkeleton, ProjectCardSkeleton } from '@/components/ui/loading-skeletons';
+import { CircularProgress } from '@/components/ui/progress-indicators';
+import { StatusBadge } from '@/components/ui/badges';
+import { EmptyState } from '@/components/ui/empty-state';
 import {
   FolderKanban,
   FileText,
@@ -15,12 +19,19 @@ import {
   Sparkles,
   TrendingUp,
   Clock,
+  Keyboard,
 } from 'lucide-react';
 
 export default function DashboardPage() {
   const navigate = useNavigate();
   const { projects, isLoading } = useProjects();
   const { profile } = useAuth();
+
+  // Keyboard shortcuts
+  useKeyboardShortcuts([
+    { key: 'n', ctrlKey: true, description: 'New project', action: () => navigate('/projects/new') },
+    { key: 'p', ctrlKey: true, description: 'Go to projects', action: () => navigate('/projects') },
+  ]);
 
   const recentProjects = projects.slice(0, 3);
   const totalProjects = projects.length;
@@ -143,13 +154,7 @@ export default function DashboardPage() {
         {isLoading ? (
           <div className="grid gap-4 md:grid-cols-3">
             {[1, 2, 3].map((i) => (
-              <Card key={i} className="animate-pulse">
-                <CardContent className="p-6 space-y-4">
-                  <div className="h-4 bg-muted rounded w-3/4" />
-                  <div className="h-3 bg-muted rounded w-1/2" />
-                  <div className="h-2 bg-muted rounded" />
-                </CardContent>
-              </Card>
+              <ProjectCardSkeleton key={i} />
             ))}
           </div>
         ) : recentProjects.length > 0 ? (
@@ -168,17 +173,7 @@ export default function DashboardPage() {
                 </CardHeader>
                 <CardContent>
                   <div className="flex items-center justify-between text-sm">
-                    <span
-                      className={`px-2 py-1 rounded-full text-xs font-medium ${
-                        project.status === 'completed'
-                          ? 'bg-success/10 text-success'
-                          : project.status === 'in_progress'
-                          ? 'bg-warning/10 text-warning'
-                          : 'bg-muted text-muted-foreground'
-                      }`}
-                    >
-                      {project.status.replace('_', ' ')}
-                    </span>
+                    <StatusBadge status={project.status as any} />
                     <span className="text-muted-foreground text-xs">
                       {new Date(project.updated_at).toLocaleDateString()}
                     </span>
@@ -188,21 +183,10 @@ export default function DashboardPage() {
             ))}
           </div>
         ) : (
-          <Card className="border-dashed">
-            <CardContent className="flex flex-col items-center justify-center py-12 text-center">
-              <div className="p-4 rounded-full bg-primary/10 mb-4">
-                <Sparkles className="h-8 w-8 text-primary" />
-              </div>
-              <h3 className="font-semibold mb-2">No projects yet</h3>
-              <p className="text-muted-foreground mb-4 max-w-sm">
-                Create your first project to start generating AI-powered PRDs.
-              </p>
-              <Button onClick={() => navigate('/projects/new')} className="gap-2">
-                <Plus className="h-4 w-4" />
-                Create Project
-              </Button>
-            </CardContent>
-          </Card>
+          <EmptyState
+            type="projects"
+            onAction={() => navigate('/projects/new')}
+          />
         )}
       </div>
 

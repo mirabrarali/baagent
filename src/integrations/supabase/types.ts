@@ -292,6 +292,57 @@ export type Database = {
           },
         ]
       }
+      prd_comments: {
+        Row: {
+          content: string
+          created_at: string
+          id: string
+          is_resolved: boolean
+          parent_id: string | null
+          prd_id: string
+          section_key: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          content: string
+          created_at?: string
+          id?: string
+          is_resolved?: boolean
+          parent_id?: string | null
+          prd_id: string
+          section_key: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          id?: string
+          is_resolved?: boolean
+          parent_id?: string | null
+          prd_id?: string
+          section_key?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "prd_comments_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "prd_comments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prd_comments_prd_id_fkey"
+            columns: ["prd_id"]
+            isOneToOne: false
+            referencedRelation: "prds"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       prds: {
         Row: {
           content: Json

@@ -2,23 +2,23 @@ import React, { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { useProject } from '@/hooks/useProjects';
 import { usePRD } from '@/hooks/usePRD';
+import { usePRDComments } from '@/hooks/usePRDComments';
 import { useQuestions, useProjectAnswers } from '@/hooks/useQuestions';
 import { useDocuments } from '@/hooks/useDocuments';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { ScrollArea } from '@/components/ui/scroll-area';
+import { Badge } from '@/components/ui/badge';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { PRDCommentsPanel } from '@/components/prd/PRDCommentsPanel';
+import { PRDVersionCompare } from '@/components/prd/PRDVersionCompare';
 import { supabase } from '@/integrations/supabase/client';
 import {
-  FileOutput,
-  Sparkles,
   Loader2,
   Save,
   Download,
@@ -33,6 +33,7 @@ import {
   XCircle,
   BarChart3,
   Wand2,
+  Sparkles,
 } from 'lucide-react';
 import { PRDContent } from '@/types/database';
 import { toast } from '@/hooks/use-toast';
@@ -54,6 +55,7 @@ export default function PRDPage() {
   const { projectId } = useParams();
   const { data: project } = useProject(projectId);
   const { prd, versions, savePRD, updatePRD, restoreVersion, isLoading } = usePRD(projectId);
+  const { comments, addComment, resolveComment, deleteComment } = usePRDComments(prd?.id);
   const { data: categories } = useQuestions();
   const { answers } = useProjectAnswers(projectId);
   const { documents } = useDocuments(projectId);
@@ -176,7 +178,26 @@ ${documentTexts || 'No documents'}
     URL.revokeObjectURL(url);
   };
 
+  const handleAddComment = async (sectionKey: string, commentContent: string, parentId?: string) => {
+    await addComment.mutateAsync({ sectionKey, content: commentContent, parentId });
+  };
+
+  const handleResolveComment = async (id: string, isResolved: boolean) => {
+    await resolveComment.mutateAsync({ id, isResolved });
+  };
+
+  const handleDeleteComment = async (id: string) => {
+    await deleteComment.mutateAsync(id);
+  };
+
   const currentSection = PRD_SECTIONS.find((s) => s.key === activeSection);
+
+  // Count unresolved comments per section
+  const getUnresolvedCount = (sectionKey: string) => {
+    return comments.filter(
+      (c) => c.section_key === sectionKey && !c.is_resolved && !c.parent_id
+    ).length;
+  };
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -187,7 +208,7 @@ ${documentTexts || 'No documents'}
             Generate and edit your Product Requirements Document
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             onClick={handleGeneratePRD}
             disabled={isGenerating}
@@ -200,7 +221,7 @@ ${documentTexts || 'No documents'}
             )}
             Generate PRD
           </Button>
-          
+
           <Button
             variant="outline"
             onClick={handleSave}
@@ -230,6 +251,13 @@ ${documentTexts || 'No documents'}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+
+          {/* Version Compare */}
+          <PRDVersionCompare
+            versions={versions}
+            currentVersion={prd}
+            sectionLabels={PRD_SECTIONS.map((s) => ({ key: s.key, label: s.label }))}
+          />
 
           {versions.length > 1 && (
             <DropdownMenu>
@@ -275,6 +303,7 @@ ${documentTexts || 'No documents'}
               {PRD_SECTIONS.map((section) => {
                 const Icon = section.icon;
                 const hasContent = !!content[section.key as keyof PRDContent];
+                const unresolvedCount = getUnresolvedCount(section.key);
                 return (
                   <button
                     key={section.key}
@@ -286,10 +315,24 @@ ${documentTexts || 'No documents'}
                     }`}
                   >
                     <Icon className="h-4 w-4 shrink-0" />
-                    <span className="truncate">{section.label}</span>
-                    {hasContent && activeSection !== section.key && (
-                      <div className="ml-auto h-2 w-2 rounded-full bg-success" />
-                    )}
+                    <span className="truncate flex-1">{section.label}</span>
+                    <div className="flex items-center gap-1">
+                      {unresolvedCount > 0 && (
+                        <Badge
+                          variant="secondary"
+                          className={`h-5 px-1.5 text-xs ${
+                            activeSection === section.key
+                              ? 'bg-primary-foreground/20 text-primary-foreground'
+                              : ''
+                          }`}
+                        >
+                          {unresolvedCount}
+                        </Badge>
+                      )}
+                      {hasContent && activeSection !== section.key && unresolvedCount === 0 && (
+                        <div className="h-2 w-2 rounded-full bg-success" />
+                      )}
+                    </div>
                   </button>
                 );
               })}
@@ -300,10 +343,24 @@ ${documentTexts || 'No documents'}
         {/* Content Editor */}
         <Card className="lg:col-span-3">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              {currentSection && <currentSection.icon className="h-5 w-5 text-primary" />}
-              {currentSection?.label}
-            </CardTitle>
+            <div className="flex items-center justify-between">
+              <CardTitle className="flex items-center gap-2">
+                {currentSection && <currentSection.icon className="h-5 w-5 text-primary" />}
+                {currentSection?.label}
+              </CardTitle>
+              {prd && (
+                <PRDCommentsPanel
+                  sectionKey={activeSection}
+                  sectionLabel={currentSection?.label || ''}
+                  comments={comments}
+                  onAddComment={(content, parentId) =>
+                    handleAddComment(activeSection, content, parentId)
+                  }
+                  onResolveComment={handleResolveComment}
+                  onDeleteComment={handleDeleteComment}
+                />
+              )}
+            </div>
           </CardHeader>
           <CardContent>
             <Textarea
@@ -313,6 +370,14 @@ ${documentTexts || 'No documents'}
               rows={16}
               className="resize-none font-mono text-sm"
             />
+
+            {/* AI Generated Badge */}
+            {content[activeSection as keyof PRDContent] && (
+              <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
+                <Sparkles className="h-3 w-3" />
+                <span>AI-generated content - review and edit as needed</span>
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>

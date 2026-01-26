@@ -1,6 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { diffWords, diffLines, Change } from 'diff';
-import { GitCompare, ChevronDown } from 'lucide-react';
+import { GitCompare } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -18,10 +17,117 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { PRD, PRDContent } from '@/types/database';
 import { cn } from '@/lib/utils';
+
+interface DiffPart {
+  value: string;
+  added?: boolean;
+  removed?: boolean;
+}
+
+// Simple word-based diff implementation
+function diffWords(oldText: string, newText: string): DiffPart[] {
+  const oldWords = oldText.split(/(\s+)/);
+  const newWords = newText.split(/(\s+)/);
+  
+  const result: DiffPart[] = [];
+  
+  // Simple LCS-based diff
+  const lcs = computeLCS(oldWords, newWords);
+  
+  let oldIdx = 0;
+  let newIdx = 0;
+  let lcsIdx = 0;
+  
+  while (oldIdx < oldWords.length || newIdx < newWords.length) {
+    if (lcsIdx < lcs.length && oldWords[oldIdx] === lcs[lcsIdx] && newWords[newIdx] === lcs[lcsIdx]) {
+      result.push({ value: oldWords[oldIdx] });
+      oldIdx++;
+      newIdx++;
+      lcsIdx++;
+    } else {
+      // Add removed words
+      while (oldIdx < oldWords.length && (lcsIdx >= lcs.length || oldWords[oldIdx] !== lcs[lcsIdx])) {
+        result.push({ value: oldWords[oldIdx], removed: true });
+        oldIdx++;
+      }
+      // Add new words
+      while (newIdx < newWords.length && (lcsIdx >= lcs.length || newWords[newIdx] !== lcs[lcsIdx])) {
+        result.push({ value: newWords[newIdx], added: true });
+        newIdx++;
+      }
+    }
+  }
+  
+  return result;
+}
+
+function computeLCS(arr1: string[], arr2: string[]): string[] {
+  const m = arr1.length;
+  const n = arr2.length;
+  const dp: number[][] = Array(m + 1).fill(null).map(() => Array(n + 1).fill(0));
+  
+  for (let i = 1; i <= m; i++) {
+    for (let j = 1; j <= n; j++) {
+      if (arr1[i - 1] === arr2[j - 1]) {
+        dp[i][j] = dp[i - 1][j - 1] + 1;
+      } else {
+        dp[i][j] = Math.max(dp[i - 1][j], dp[i][j - 1]);
+      }
+    }
+  }
+  
+  const lcs: string[] = [];
+  let i = m, j = n;
+  while (i > 0 && j > 0) {
+    if (arr1[i - 1] === arr2[j - 1]) {
+      lcs.unshift(arr1[i - 1]);
+      i--;
+      j--;
+    } else if (dp[i - 1][j] > dp[i][j - 1]) {
+      i--;
+    } else {
+      j--;
+    }
+  }
+  
+  return lcs;
+}
+
+// Line-based diff
+function diffLines(oldText: string, newText: string): DiffPart[] {
+  const oldLines = oldText.split('\n');
+  const newLines = newText.split('\n');
+  
+  const result: DiffPart[] = [];
+  const lcs = computeLCS(oldLines, newLines);
+  
+  let oldIdx = 0;
+  let newIdx = 0;
+  let lcsIdx = 0;
+  
+  while (oldIdx < oldLines.length || newIdx < newLines.length) {
+    if (lcsIdx < lcs.length && oldLines[oldIdx] === lcs[lcsIdx] && newLines[newIdx] === lcs[lcsIdx]) {
+      result.push({ value: oldLines[oldIdx] + '\n' });
+      oldIdx++;
+      newIdx++;
+      lcsIdx++;
+    } else {
+      while (oldIdx < oldLines.length && (lcsIdx >= lcs.length || oldLines[oldIdx] !== lcs[lcsIdx])) {
+        result.push({ value: oldLines[oldIdx] + '\n', removed: true });
+        oldIdx++;
+      }
+      while (newIdx < newLines.length && (lcsIdx >= lcs.length || newLines[newIdx] !== lcs[lcsIdx])) {
+        result.push({ value: newLines[newIdx] + '\n', added: true });
+        newIdx++;
+      }
+    }
+  }
+  
+  return result;
+}
 
 interface PRDVersionCompareProps {
   versions: PRD[];
@@ -58,7 +164,7 @@ export function PRDVersionCompare({
     [versions, rightVersion]
   );
 
-  const getDiff = (sectionKey: string): Change[] => {
+  const getDiff = (sectionKey: string): DiffPart[] => {
     if (!leftPRD || !rightPRD) return [];
 
     const leftContent = (leftPRD.content as PRDContent)[sectionKey as keyof PRDContent] || '';

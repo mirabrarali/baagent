@@ -36,6 +36,7 @@ import {
   LogOut,
   ChevronDown,
   Sparkles,
+  TestTube,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -64,6 +65,7 @@ export function AppSidebar({ projectId }: AppSidebarProps) {
         { title: 'Questions', url: `/projects/${projectId}/questions`, icon: HelpCircle },
         { title: 'PRD', url: `/projects/${projectId}/prd`, icon: FileOutput },
         { title: 'Artifacts', url: `/projects/${projectId}/artifacts`, icon: Package },
+        { title: 'Test Cases', url: `/projects/${projectId}/test-cases`, icon: TestTube },
         { title: 'Estimates', url: `/projects/${projectId}/estimates`, icon: Calculator },
         { title: 'Chat', url: `/projects/${projectId}/chat`, icon: MessageSquare },
       ]

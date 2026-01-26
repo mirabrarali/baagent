@@ -4,6 +4,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { GripVertical, Trash2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
   AccordionContent,
   AccordionItem,
@@ -15,9 +16,18 @@ import { cn } from '@/lib/utils';
 interface SortableArtifactCardProps {
   artifact: Artifact;
   onDelete: (artifact: Artifact) => void;
+  selectable?: boolean;
+  isSelected?: boolean;
+  onSelectionChange?: (id: string, selected: boolean) => void;
 }
 
-export function SortableArtifactCard({ artifact, onDelete }: SortableArtifactCardProps) {
+export function SortableArtifactCard({ 
+  artifact, 
+  onDelete,
+  selectable = false,
+  isSelected = false,
+  onSelectionChange,
+}: SortableArtifactCardProps) {
   const {
     attributes,
     listeners,
@@ -34,6 +44,10 @@ export function SortableArtifactCard({ artifact, onDelete }: SortableArtifactCar
 
   const content = artifact.content as any;
 
+  const handleCheckboxChange = (checked: boolean) => {
+    onSelectionChange?.(artifact.id, checked);
+  };
+
   return (
     <AccordionItem
       ref={setNodeRef}
@@ -41,10 +55,19 @@ export function SortableArtifactCard({ artifact, onDelete }: SortableArtifactCar
       value={artifact.id}
       className={cn(
         'border rounded-lg px-4 mb-2 bg-card',
-        isDragging && 'opacity-50 shadow-lg ring-2 ring-primary'
+        isDragging && 'opacity-50 shadow-lg ring-2 ring-primary',
+        isSelected && 'ring-2 ring-primary bg-primary/5'
       )}
     >
       <div className="flex items-center">
+        {selectable && (
+          <Checkbox
+            checked={isSelected}
+            onCheckedChange={handleCheckboxChange}
+            className="mr-2"
+            onClick={(e) => e.stopPropagation()}
+          />
+        )}
         <button
           {...attributes}
           {...listeners}

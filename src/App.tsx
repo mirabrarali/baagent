@@ -15,6 +15,7 @@ import KnowledgePage from "@/pages/KnowledgePage";
 import QuestionsPage from "@/pages/QuestionsPage";
 import PRDPage from "@/pages/PRDPage";
 import ArtifactsPage from "@/pages/ArtifactsPage";
+import TestCasesPage from "@/pages/TestCasesPage";
 import EstimatesPage from "@/pages/EstimatesPage";
 import ChatPage from "@/pages/ChatPage";
 import SettingsPage from "@/pages/SettingsPage";
@@ -43,6 +44,7 @@ const App = () => (
                 <Route path="/projects/:projectId/questions" element={<QuestionsPage />} />
                 <Route path="/projects/:projectId/prd" element={<PRDPage />} />
                 <Route path="/projects/:projectId/artifacts" element={<ArtifactsPage />} />
+                <Route path="/projects/:projectId/test-cases" element={<TestCasesPage />} />
                 <Route path="/projects/:projectId/estimates" element={<EstimatesPage />} />
                 <Route path="/projects/:projectId/chat" element={<ChatPage />} />
                 <Route path="/settings" element={<SettingsPage />} />

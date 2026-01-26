@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import { useProject } from '@/hooks/useProjects';
 import { useArtifacts } from '@/hooks/useArtifacts';
 import { useQuestions, useProjectAnswers } from '@/hooks/useQuestions';
@@ -31,12 +31,15 @@ import {
   GripVertical,
   GitBranch,
   FileUp,
+  CheckSquare,
+  X,
 } from 'lucide-react';
 import { Artifact, ArtifactType } from '@/types/database';
 import { toast } from '@/hooks/use-toast';
 
 export default function ArtifactsPage() {
   const { projectId } = useParams();
+  const navigate = useNavigate();
   const { data: project } = useProject(projectId);
   const { 
     artifacts, 
@@ -54,9 +57,14 @@ export default function ArtifactsPage() {
 
   const [activeTab, setActiveTab] = useState('epics');
   const [isGenerating, setIsGenerating] = useState(false);
+  const [isGeneratingTests, setIsGeneratingTests] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [artifactToDelete, setArtifactToDelete] = useState<Artifact | null>(null);
   const [prdUploadOpen, setPrdUploadOpen] = useState(false);
+  
+  // Selection state for user stories
+  const [selectedStoryIds, setSelectedStoryIds] = useState<Set<string>>(new Set());
+  const [selectionMode, setSelectionMode] = useState(false);
 
   const handleGenerateArtifacts = async () => {
     if (!projectId) return;
@@ -116,6 +124,63 @@ ${documentTexts || 'No documents'}
     }
   };
 
+  const handleGenerateTestCases = async () => {
+    if (!projectId || selectedStoryIds.size === 0) return;
+
+    const selectedStories = userStories.filter(s => selectedStoryIds.has(s.id));
+    
+    setIsGeneratingTests(true);
+
+    try {
+      const { data, error } = await supabase.functions.invoke('generate-test-cases', {
+        body: { 
+          projectId, 
+          userStories: selectedStories.map(s => ({
+            id: s.id,
+            title: s.title,
+            description: s.description,
+            parent_id: s.parent_id,
+            content: s.content,
+          })),
+        },
+      });
+
+      if (error) throw error;
+
+      const generatedTests = data.testCases as Array<Partial<Artifact>>;
+      
+      // Add project_id to each test case
+      const testsWithProject = generatedTests.map((tc, i) => ({
+        ...tc,
+        project_id: projectId,
+        display_order: testCases.length + i,
+      }));
+
+      await bulkCreateArtifacts.mutateAsync(testsWithProject);
+
+      toast({
+        title: 'Test cases generated',
+        description: `Generated ${generatedTests.length} test cases including BVA and negative tests.`,
+      });
+
+      // Clear selection and exit selection mode
+      setSelectedStoryIds(new Set());
+      setSelectionMode(false);
+      
+      // Navigate to test cases page
+      navigate(`/projects/${projectId}/test-cases`);
+    } catch (error) {
+      console.error('Error generating test cases:', error);
+      toast({
+        title: 'Error generating test cases',
+        description: error instanceof Error ? error.message : 'Failed to generate test cases. Please try again.',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsGeneratingTests(false);
+    }
+  };
+
   const handleExportCSV = () => {
     // Create Jira-compatible CSV
     const headers = ['Issue Type', 'Summary', 'Description', 'Priority', 'Story Points', 'Parent'];
@@ -170,6 +235,33 @@ ${documentTexts || 'No documents'}
       display_order: a.display_order,
     }));
     reorderArtifacts.mutate(updates);
+  };
+
+  const handleSelectionChange = (id: string, selected: boolean) => {
+    setSelectedStoryIds(prev => {
+      const newSet = new Set(prev);
+      if (selected) {
+        newSet.add(id);
+      } else {
+        newSet.delete(id);
+      }
+      return newSet;
+    });
+  };
+
+  const toggleSelectionMode = () => {
+    setSelectionMode(prev => !prev);
+    if (selectionMode) {
+      setSelectedStoryIds(new Set());
+    }
+  };
+
+  const selectAllStories = () => {
+    setSelectedStoryIds(new Set(userStories.map(s => s.id)));
+  };
+
+  const clearSelection = () => {
+    setSelectedStoryIds(new Set());
   };
 
   if (isLoading) {
@@ -307,7 +399,66 @@ ${documentTexts || 'No documents'}
           />
         </TabsContent>
 
-        <TabsContent value="stories" className="mt-4">
+        <TabsContent value="stories" className="mt-4 space-y-4">
+          {/* Selection toolbar for user stories */}
+          {userStories.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 p-3 bg-muted/50 rounded-lg">
+              <Button
+                variant={selectionMode ? "secondary" : "outline"}
+                size="sm"
+                onClick={toggleSelectionMode}
+                className="touch-manipulation"
+              >
+                <CheckSquare className="h-4 w-4 mr-2" />
+                {selectionMode ? 'Exit Selection' : 'Select Stories'}
+              </Button>
+              
+              {selectionMode && (
+                <>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={selectAllStories}
+                    className="touch-manipulation"
+                  >
+                    Select All
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={clearSelection}
+                    disabled={selectedStoryIds.size === 0}
+                    className="touch-manipulation"
+                  >
+                    <X className="h-4 w-4 mr-1" />
+                    Clear
+                  </Button>
+                  
+                  {selectedStoryIds.size > 0 && (
+                    <div className="flex items-center gap-2 ml-auto">
+                      <span className="text-sm text-muted-foreground">
+                        {selectedStoryIds.size} selected
+                      </span>
+                      <Button
+                        onClick={handleGenerateTestCases}
+                        disabled={isGeneratingTests}
+                        className="gradient-primary text-primary-foreground touch-manipulation"
+                        size="sm"
+                      >
+                        {isGeneratingTests ? (
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        ) : (
+                          <TestTube className="mr-2 h-4 w-4" />
+                        )}
+                        Design Test Cases
+                      </Button>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+          
           <SortableArtifactList
             artifacts={userStories}
             onReorder={handleReorder('user_story')}
@@ -315,6 +466,9 @@ ${documentTexts || 'No documents'}
             emptyIcon={BookOpen}
             emptyTitle="No user stories yet"
             emptyDescription="Generate artifacts to create user stories."
+            selectable={selectionMode}
+            selectedIds={selectedStoryIds}
+            onSelectionChange={handleSelectionChange}
           />
         </TabsContent>
 

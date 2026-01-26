@@ -29,6 +29,9 @@ interface SortableArtifactListProps {
   emptyIcon: LucideIcon;
   emptyTitle: string;
   emptyDescription: string;
+  selectable?: boolean;
+  selectedIds?: Set<string>;
+  onSelectionChange?: (id: string, selected: boolean) => void;
 }
 
 export function SortableArtifactList({
@@ -38,6 +41,9 @@ export function SortableArtifactList({
   emptyIcon: EmptyIcon,
   emptyTitle,
   emptyDescription,
+  selectable = false,
+  selectedIds = new Set(),
+  onSelectionChange,
 }: SortableArtifactListProps) {
   const [activeId, setActiveId] = useState<string | null>(null);
 
@@ -108,6 +114,9 @@ export function SortableArtifactList({
               key={artifact.id}
               artifact={artifact}
               onDelete={onDelete}
+              selectable={selectable}
+              isSelected={selectedIds.has(artifact.id)}
+              onSelectionChange={onSelectionChange}
             />
           ))}
         </Accordion>

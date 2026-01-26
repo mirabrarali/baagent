@@ -3,6 +3,9 @@ project_id = "zfnkmrotetvmrshjjdza"
 [functions.generate-stories-from-prd]
 verify_jwt = false
 
+[functions.generate-test-cases]
+verify_jwt = false
+
 [api]
 enabled = true
 port = 54321

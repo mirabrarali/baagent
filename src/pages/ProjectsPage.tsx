@@ -8,6 +8,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import {
@@ -29,15 +30,20 @@ import {
   FolderKanban,
   ArrowRight,
   Loader2,
+  Play,
+  Pause,
+  Square,
 } from 'lucide-react';
-import { Project } from '@/types/database';
+import { Project, ProjectStatus } from '@/types/database';
+import { toast } from '@/hooks/use-toast';
 
 export default function ProjectsPage() {
   const navigate = useNavigate();
-  const { projects, isLoading, deleteProject } = useProjects();
+  const { projects, isLoading, deleteProject, updateProject } = useProjects();
   const [search, setSearch] = useState('');
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [projectToDelete, setProjectToDelete] = useState<Project | null>(null);
+  const [updatingProjectId, setUpdatingProjectId] = useState<string | null>(null);
 
   const filteredProjects = projects.filter(
     (p) =>
@@ -53,11 +59,32 @@ export default function ProjectsPage() {
     }
   };
 
+  const handleStatusChange = async (project: Project, newStatus: ProjectStatus) => {
+    setUpdatingProjectId(project.id);
+    try {
+      await updateProject.mutateAsync({ id: project.id, status: newStatus });
+      const statusLabels: Record<ProjectStatus, string> = {
+        draft: 'Draft',
+        in_progress: 'Started',
+        paused: 'Paused',
+        completed: 'Completed',
+      };
+      toast({
+        title: `Project ${statusLabels[newStatus]}`,
+        description: `"${project.name}" is now ${statusLabels[newStatus].toLowerCase()}.`,
+      });
+    } finally {
+      setUpdatingProjectId(null);
+    }
+  };
+
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'completed':
         return 'bg-success/10 text-success';
       case 'in_progress':
+        return 'bg-primary/10 text-primary';
+      case 'paused':
         return 'bg-warning/10 text-warning';
       default:
         return 'bg-muted text-muted-foreground';
@@ -119,6 +146,44 @@ export default function ProjectsPage() {
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
+                      {/* Status controls */}
+                      {(project.status === 'draft' || project.status === 'paused') && (
+                        <DropdownMenuItem 
+                          onClick={() => handleStatusChange(project, 'in_progress')}
+                          disabled={updatingProjectId === project.id}
+                        >
+                          <Play className="mr-2 h-4 w-4 text-success" />
+                          {project.status === 'paused' ? 'Resume' : 'Start'} Project
+                        </DropdownMenuItem>
+                      )}
+                      {project.status === 'in_progress' && (
+                        <>
+                          <DropdownMenuItem 
+                            onClick={() => handleStatusChange(project, 'paused')}
+                            disabled={updatingProjectId === project.id}
+                          >
+                            <Pause className="mr-2 h-4 w-4 text-warning" />
+                            Pause Project
+                          </DropdownMenuItem>
+                          <DropdownMenuItem 
+                            onClick={() => handleStatusChange(project, 'completed')}
+                            disabled={updatingProjectId === project.id}
+                          >
+                            <Square className="mr-2 h-4 w-4 text-primary" />
+                            Complete Project
+                          </DropdownMenuItem>
+                        </>
+                      )}
+                      {project.status === 'completed' && (
+                        <DropdownMenuItem 
+                          onClick={() => handleStatusChange(project, 'in_progress')}
+                          disabled={updatingProjectId === project.id}
+                        >
+                          <Play className="mr-2 h-4 w-4 text-success" />
+                          Reopen Project
+                        </DropdownMenuItem>
+                      )}
+                      <DropdownMenuSeparator />
                       <DropdownMenuItem onClick={() => navigate(`/projects/${project.id}/edit`)}>
                         <Pencil className="mr-2 h-4 w-4" />
                         Edit

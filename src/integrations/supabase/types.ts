@@ -655,7 +655,7 @@ export type Database = {
       app_role: "admin" | "user"
       artifact_type: "epic" | "user_story" | "test_case" | "acceptance_criteria"
       confidence_level: "high" | "medium" | "low"
-      project_status: "draft" | "in_progress" | "completed"
+      project_status: "draft" | "in_progress" | "completed" | "paused"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -786,7 +786,7 @@ export const Constants = {
       app_role: ["admin", "user"],
       artifact_type: ["epic", "user_story", "test_case", "acceptance_criteria"],
       confidence_level: ["high", "medium", "low"],
-      project_status: ["draft", "in_progress", "completed"],
+      project_status: ["draft", "in_progress", "completed", "paused"],
     },
   },
 } as const

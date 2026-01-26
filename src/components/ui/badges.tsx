@@ -88,7 +88,7 @@ export function SourceBadge({ type, label, className }: SourceBadgeProps) {
 }
 
 interface StatusBadgeProps {
-  status: "draft" | "in_progress" | "completed" | "pending" | "error";
+  status: "draft" | "in_progress" | "paused" | "completed" | "pending" | "error";
   className?: string;
 }
 
@@ -101,6 +101,10 @@ export function StatusBadge({ status, className }: StatusBadgeProps) {
     in_progress: {
       label: "In Progress",
       color: "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400",
+    },
+    paused: {
+      label: "Paused",
+      color: "bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400",
     },
     completed: {
       label: "Completed",
@@ -116,7 +120,7 @@ export function StatusBadge({ status, className }: StatusBadgeProps) {
     },
   };
 
-  const { label, color } = config[status];
+  const { label, color } = config[status] || config.draft;
 
   return (
     <Badge className={cn("font-medium", color, className)}>

@@ -176,75 +176,81 @@ ${documentTexts || 'No documents'}
   }
 
   return (
-    <div className="space-y-6 animate-fade-in">
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+    <div className="space-y-4 md:space-y-6 animate-fade-in">
+      <div className="flex flex-col gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Delivery Artifacts</h1>
-          <p className="text-muted-foreground">
+          <h1 className="text-xl md:text-2xl font-bold tracking-tight">Delivery Artifacts</h1>
+          <p className="text-muted-foreground text-sm">
             Epics, user stories, and test cases
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             onClick={handleGenerateArtifacts}
             disabled={isGenerating}
-            className="gradient-primary text-primary-foreground"
+            className="gradient-primary text-primary-foreground flex-1 sm:flex-none touch-manipulation"
           >
             {isGenerating ? (
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
             ) : (
               <Wand2 className="mr-2 h-4 w-4" />
             )}
-            Generate Artifacts
+            <span className="sm:hidden">Generate</span>
+            <span className="hidden sm:inline">Generate Artifacts</span>
           </Button>
           
-          <Button variant="outline" onClick={handleExportCSV} disabled={artifacts.length === 0}>
-            <Download className="mr-2 h-4 w-4" />
-            Export CSV
+          <Button 
+            variant="outline" 
+            onClick={handleExportCSV} 
+            disabled={artifacts.length === 0}
+            className="touch-manipulation"
+          >
+            <Download className="h-4 w-4 sm:mr-2" />
+            <span className="hidden sm:inline">Export CSV</span>
           </Button>
         </div>
       </div>
 
       {/* Stats */}
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-3 grid-cols-3">
         <Card>
-          <CardContent className="flex items-center gap-4 p-4">
-            <div className="p-3 rounded-xl bg-primary/10">
-              <Layers className="h-5 w-5 text-primary" />
+          <CardContent className="flex items-center gap-2 md:gap-4 p-3 md:p-4">
+            <div className="p-2 md:p-3 rounded-xl bg-primary/10">
+              <Layers className="h-4 w-4 md:h-5 md:w-5 text-primary" />
             </div>
             <div>
-              <p className="text-sm text-muted-foreground">Epics</p>
-              <p className="text-2xl font-bold">{epics.length}</p>
+              <p className="text-xs md:text-sm text-muted-foreground">Epics</p>
+              <p className="text-lg md:text-2xl font-bold">{epics.length}</p>
             </div>
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="flex items-center gap-4 p-4">
-            <div className="p-3 rounded-xl bg-accent/10">
-              <BookOpen className="h-5 w-5 text-accent" />
+          <CardContent className="flex items-center gap-2 md:gap-4 p-3 md:p-4">
+            <div className="p-2 md:p-3 rounded-xl bg-accent/10">
+              <BookOpen className="h-4 w-4 md:h-5 md:w-5 text-accent" />
             </div>
             <div>
-              <p className="text-sm text-muted-foreground">User Stories</p>
-              <p className="text-2xl font-bold">{userStories.length}</p>
+              <p className="text-xs md:text-sm text-muted-foreground">Stories</p>
+              <p className="text-lg md:text-2xl font-bold">{userStories.length}</p>
             </div>
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="flex items-center gap-4 p-4">
-            <div className="p-3 rounded-xl bg-success/10">
-              <TestTube className="h-5 w-5 text-success" />
+          <CardContent className="flex items-center gap-2 md:gap-4 p-3 md:p-4">
+            <div className="p-2 md:p-3 rounded-xl bg-success/10">
+              <TestTube className="h-4 w-4 md:h-5 md:w-5 text-success" />
             </div>
             <div>
-              <p className="text-sm text-muted-foreground">Test Cases</p>
-              <p className="text-2xl font-bold">{testCases.length}</p>
+              <p className="text-xs md:text-sm text-muted-foreground">Tests</p>
+              <p className="text-lg md:text-2xl font-bold">{testCases.length}</p>
             </div>
           </CardContent>
         </Card>
       </div>
 
-      {/* Drag hint */}
+      {/* Drag hint - hidden on mobile */}
       {artifacts.length > 0 && (
-        <div className="flex items-center gap-2 text-sm text-muted-foreground bg-muted/50 rounded-lg px-4 py-2">
+        <div className="hidden sm:flex items-center gap-2 text-sm text-muted-foreground bg-muted/50 rounded-lg px-4 py-2">
           <GripVertical className="h-4 w-4" />
           <span>Drag items to reorder them within each category</span>
         </div>
@@ -252,18 +258,18 @@ ${documentTexts || 'No documents'}
 
       {/* Artifacts Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList>
-          <TabsTrigger value="epics" className="gap-2">
-            <Layers className="h-4 w-4" />
-            Epics ({epics.length})
+        <TabsList className="w-full sm:w-auto grid grid-cols-3 sm:inline-flex">
+          <TabsTrigger value="epics" className="gap-1 sm:gap-2 text-xs sm:text-sm touch-manipulation">
+            <Layers className="h-3 w-3 sm:h-4 sm:w-4" />
+            <span className="hidden sm:inline">Epics</span> ({epics.length})
           </TabsTrigger>
-          <TabsTrigger value="stories" className="gap-2">
-            <BookOpen className="h-4 w-4" />
-            User Stories ({userStories.length})
+          <TabsTrigger value="stories" className="gap-1 sm:gap-2 text-xs sm:text-sm touch-manipulation">
+            <BookOpen className="h-3 w-3 sm:h-4 sm:w-4" />
+            <span className="hidden sm:inline">Stories</span> ({userStories.length})
           </TabsTrigger>
-          <TabsTrigger value="tests" className="gap-2">
-            <TestTube className="h-4 w-4" />
-            Test Cases ({testCases.length})
+          <TabsTrigger value="tests" className="gap-1 sm:gap-2 text-xs sm:text-sm touch-manipulation">
+            <TestTube className="h-3 w-3 sm:h-4 sm:w-4" />
+            <span className="hidden sm:inline">Tests</span> ({testCases.length})
           </TabsTrigger>
         </TabsList>
 
@@ -302,19 +308,18 @@ ${documentTexts || 'No documents'}
       </Tabs>
 
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
-        <AlertDialogContent>
+        <AlertDialogContent className="max-w-[90vw] sm:max-w-lg">
           <AlertDialogHeader>
             <AlertDialogTitle>Delete artifact?</AlertDialogTitle>
             <AlertDialogDescription>
               This will permanently delete "{artifactToDelete?.title}".
-              This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogFooter className="flex-col sm:flex-row gap-2">
+            <AlertDialogCancel className="touch-manipulation">Cancel</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleDelete}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90 touch-manipulation"
             >
               Delete
             </AlertDialogAction>

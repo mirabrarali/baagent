@@ -1,4 +1,4 @@
-export type ProjectStatus = 'draft' | 'in_progress' | 'completed';
+export type ProjectStatus = 'draft' | 'in_progress' | 'paused' | 'completed';
 export type ConfidenceLevel = 'high' | 'medium' | 'low';
 export type ArtifactType = 'epic' | 'user_story' | 'test_case' | 'acceptance_criteria';
 

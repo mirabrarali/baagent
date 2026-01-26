@@ -37,6 +37,7 @@ export default function DashboardPage() {
   const totalProjects = projects.length;
   const completedProjects = projects.filter(p => p.status === 'completed').length;
   const inProgressProjects = projects.filter(p => p.status === 'in_progress').length;
+  const pausedProjects = projects.filter(p => p.status === 'paused').length;
 
   const stats = [
     {
@@ -49,16 +50,16 @@ export default function DashboardPage() {
     {
       title: 'In Progress',
       value: inProgressProjects,
-      icon: Clock,
-      color: 'text-warning',
-      bgColor: 'bg-warning/10',
-    },
-    {
-      title: 'Completed',
-      value: completedProjects,
       icon: TrendingUp,
       color: 'text-success',
       bgColor: 'bg-success/10',
+    },
+    {
+      title: 'Paused',
+      value: pausedProjects,
+      icon: Clock,
+      color: 'text-warning',
+      bgColor: 'bg-warning/10',
     },
   ];
 

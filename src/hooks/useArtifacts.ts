@@ -112,6 +112,35 @@ export function useArtifacts(projectId: string | undefined) {
     },
   });
 
+  const reorderArtifacts = useMutation({
+    mutationFn: async (artifacts: Array<{ id: string; display_order: number }>) => {
+      // Update each artifact's display_order
+      const updates = artifacts.map(({ id, display_order }) =>
+        supabase
+          .from('artifacts')
+          .update({ display_order })
+          .eq('id', id)
+      );
+
+      const results = await Promise.all(updates);
+      const errors = results.filter((r) => r.error);
+      
+      if (errors.length > 0) {
+        throw new Error('Failed to reorder some artifacts');
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['artifacts', projectId] });
+    },
+    onError: (error) => {
+      toast({
+        title: 'Error reordering artifacts',
+        description: error.message,
+        variant: 'destructive',
+      });
+    },
+  });
+
   const bulkCreateArtifacts = useMutation({
     mutationFn: async (artifacts: Array<Partial<Artifact>>) => {
       if (!projectId) throw new Error('No project ID');
@@ -163,5 +192,6 @@ export function useArtifacts(projectId: string | undefined) {
     updateArtifact,
     deleteArtifact,
     bulkCreateArtifacts,
+    reorderArtifacts,
   };
 }

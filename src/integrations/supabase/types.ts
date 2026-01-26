@@ -18,6 +18,7 @@ export type Database = {
         Row: {
           content: Json
           created_at: string
+          deleted_at: string | null
           description: string | null
           display_order: number
           id: string
@@ -26,10 +27,12 @@ export type Database = {
           title: string
           type: Database["public"]["Enums"]["artifact_type"]
           updated_at: string
+          version: number
         }
         Insert: {
           content?: Json
           created_at?: string
+          deleted_at?: string | null
           description?: string | null
           display_order?: number
           id?: string
@@ -38,10 +41,12 @@ export type Database = {
           title: string
           type: Database["public"]["Enums"]["artifact_type"]
           updated_at?: string
+          version?: number
         }
         Update: {
           content?: Json
           created_at?: string
+          deleted_at?: string | null
           description?: string | null
           display_order?: number
           id?: string
@@ -50,6 +55,7 @@ export type Database = {
           title?: string
           type?: Database["public"]["Enums"]["artifact_type"]
           updated_at?: string
+          version?: number
         }
         Relationships: [
           {
@@ -61,6 +67,50 @@ export type Database = {
           },
           {
             foreignKeyName: "artifacts_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      budgets: {
+        Row: {
+          breakdown: Json
+          created_at: string
+          id: string
+          notes: string | null
+          project_id: string
+          role_rates: Json
+          total_cost: number
+          total_hours: number
+          updated_at: string
+        }
+        Insert: {
+          breakdown?: Json
+          created_at?: string
+          id?: string
+          notes?: string | null
+          project_id: string
+          role_rates?: Json
+          total_cost?: number
+          total_hours?: number
+          updated_at?: string
+        }
+        Update: {
+          breakdown?: Json
+          created_at?: string
+          id?: string
+          notes?: string | null
+          project_id?: string
+          role_rates?: Json
+          total_cost?: number
+          total_hours?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "budgets_project_id_fkey"
             columns: ["project_id"]
             isOneToOne: false
             referencedRelation: "projects"
@@ -106,6 +156,7 @@ export type Database = {
       documents: {
         Row: {
           created_at: string
+          deleted_at: string | null
           extracted_text: string | null
           file_name: string
           file_size: number
@@ -117,6 +168,7 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          deleted_at?: string | null
           extracted_text?: string | null
           file_name: string
           file_size: number
@@ -128,6 +180,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          deleted_at?: string | null
           extracted_text?: string | null
           file_name?: string
           file_size?: number
@@ -151,6 +204,7 @@ export type Database = {
         Row: {
           artifact_id: string | null
           created_at: string
+          deleted_at: string | null
           effort_hours: number
           feature_name: string
           hourly_rate: number
@@ -162,6 +216,7 @@ export type Database = {
         Insert: {
           artifact_id?: string | null
           created_at?: string
+          deleted_at?: string | null
           effort_hours?: number
           feature_name: string
           hourly_rate?: number
@@ -173,6 +228,7 @@ export type Database = {
         Update: {
           artifact_id?: string | null
           created_at?: string
+          deleted_at?: string | null
           effort_hours?: number
           feature_name?: string
           hourly_rate?: number
@@ -198,10 +254,49 @@ export type Database = {
           },
         ]
       }
+      knowledge_chunks: {
+        Row: {
+          chunk_index: number
+          chunk_text: string
+          created_at: string
+          document_id: string
+          embedding: string | null
+          id: string
+          metadata: Json | null
+        }
+        Insert: {
+          chunk_index?: number
+          chunk_text: string
+          created_at?: string
+          document_id: string
+          embedding?: string | null
+          id?: string
+          metadata?: Json | null
+        }
+        Update: {
+          chunk_index?: number
+          chunk_text?: string
+          created_at?: string
+          document_id?: string
+          embedding?: string | null
+          id?: string
+          metadata?: Json | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "knowledge_chunks_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "documents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       prds: {
         Row: {
           content: Json
           created_at: string
+          deleted_at: string | null
           id: string
           is_current: boolean
           project_id: string
@@ -211,6 +306,7 @@ export type Database = {
         Insert: {
           content?: Json
           created_at?: string
+          deleted_at?: string | null
           id?: string
           is_current?: boolean
           project_id: string
@@ -220,6 +316,7 @@ export type Database = {
         Update: {
           content?: Json
           created_at?: string
+          deleted_at?: string | null
           id?: string
           is_current?: boolean
           project_id?: string
@@ -276,6 +373,7 @@ export type Database = {
         Row: {
           ai_generated_answer: string | null
           answer: string | null
+          citations: Json | null
           confidence: Database["public"]["Enums"]["confidence_level"] | null
           created_at: string
           id: string
@@ -287,6 +385,7 @@ export type Database = {
         Insert: {
           ai_generated_answer?: string | null
           answer?: string | null
+          citations?: Json | null
           confidence?: Database["public"]["Enums"]["confidence_level"] | null
           created_at?: string
           id?: string
@@ -298,6 +397,7 @@ export type Database = {
         Update: {
           ai_generated_answer?: string | null
           answer?: string | null
+          citations?: Json | null
           confidence?: Database["public"]["Enums"]["confidence_level"] | null
           created_at?: string
           id?: string
@@ -327,6 +427,7 @@ export type Database = {
         Row: {
           constraints: string | null
           created_at: string
+          deleted_at: string | null
           description: string | null
           domain: string | null
           id: string
@@ -341,6 +442,7 @@ export type Database = {
         Insert: {
           constraints?: string | null
           created_at?: string
+          deleted_at?: string | null
           description?: string | null
           domain?: string | null
           id?: string
@@ -355,6 +457,7 @@ export type Database = {
         Update: {
           constraints?: string | null
           created_at?: string
+          deleted_at?: string | null
           description?: string | null
           domain?: string | null
           id?: string

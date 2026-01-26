@@ -135,7 +135,7 @@ ${documentTexts || 'No documents'}
 
     try {
       const { data, error } = await supabase.functions.invoke('ai-prd', {
-        body: { projectContext, projectName: project?.name },
+        body: { projectId, projectContext, projectName: project?.name },
       });
 
       if (error) throw error;

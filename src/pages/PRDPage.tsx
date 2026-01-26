@@ -3,6 +3,8 @@ import { useParams } from 'react-router-dom';
 import { useProject } from '@/hooks/useProjects';
 import { usePRD } from '@/hooks/usePRD';
 import { usePRDComments } from '@/hooks/usePRDComments';
+import { usePRDCommentsRealtime } from '@/hooks/usePRDCommentsRealtime';
+import { usePRDRealtime } from '@/hooks/usePRDRealtime';
 import { useQuestions, useProjectAnswers } from '@/hooks/useQuestions';
 import { useDocuments } from '@/hooks/useDocuments';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -71,6 +73,10 @@ export default function PRDPage() {
   const { answers } = useProjectAnswers(projectId);
   const { documents } = useDocuments(projectId);
   const isMobile = useIsMobile();
+
+  // Enable real-time collaboration for comments and PRD updates
+  usePRDCommentsRealtime(prd?.id);
+  usePRDRealtime(projectId);
 
   const [activeSection, setActiveSection] = useState<string>('overview');
   const [content, setContent] = useState<PRDContent>({});

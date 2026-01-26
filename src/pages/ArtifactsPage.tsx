@@ -18,6 +18,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { SortableArtifactList } from '@/components/artifacts/SortableArtifactList';
+import { ArtifactDependencyTree } from '@/components/artifacts/ArtifactDependencyTree';
 import { supabase } from '@/integrations/supabase/client';
 import {
   Loader2,
@@ -27,6 +28,7 @@ import {
   BookOpen,
   TestTube,
   GripVertical,
+  GitBranch,
 } from 'lucide-react';
 import { Artifact, ArtifactType } from '@/types/database';
 import { toast } from '@/hooks/use-toast';
@@ -258,7 +260,11 @@ ${documentTexts || 'No documents'}
 
       {/* Artifacts Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="w-full sm:w-auto grid grid-cols-3 sm:inline-flex">
+        <TabsList className="w-full sm:w-auto grid grid-cols-4 sm:inline-flex">
+          <TabsTrigger value="tree" className="gap-1 sm:gap-2 text-xs sm:text-sm touch-manipulation">
+            <GitBranch className="h-3 w-3 sm:h-4 sm:w-4" />
+            <span className="hidden sm:inline">Tree</span>
+          </TabsTrigger>
           <TabsTrigger value="epics" className="gap-1 sm:gap-2 text-xs sm:text-sm touch-manipulation">
             <Layers className="h-3 w-3 sm:h-4 sm:w-4" />
             <span className="hidden sm:inline">Epics</span> ({epics.length})
@@ -272,6 +278,10 @@ ${documentTexts || 'No documents'}
             <span className="hidden sm:inline">Tests</span> ({testCases.length})
           </TabsTrigger>
         </TabsList>
+
+        <TabsContent value="tree" className="mt-4">
+          <ArtifactDependencyTree artifacts={artifacts} />
+        </TabsContent>
 
         <TabsContent value="epics" className="mt-4">
           <SortableArtifactList

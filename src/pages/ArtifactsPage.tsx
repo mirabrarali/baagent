@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { SortableArtifactList } from '@/components/artifacts/SortableArtifactList';
 import { ArtifactDependencyTree } from '@/components/artifacts/ArtifactDependencyTree';
+import { PRDUploadDialog } from '@/components/artifacts/PRDUploadDialog';
 import { supabase } from '@/integrations/supabase/client';
 import {
   Loader2,
@@ -29,6 +30,7 @@ import {
   TestTube,
   GripVertical,
   GitBranch,
+  FileUp,
 } from 'lucide-react';
 import { Artifact, ArtifactType } from '@/types/database';
 import { toast } from '@/hooks/use-toast';
@@ -54,6 +56,7 @@ export default function ArtifactsPage() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [artifactToDelete, setArtifactToDelete] = useState<Artifact | null>(null);
+  const [prdUploadOpen, setPrdUploadOpen] = useState(false);
 
   const handleGenerateArtifacts = async () => {
     if (!projectId) return;
@@ -187,6 +190,16 @@ ${documentTexts || 'No documents'}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <Button
+            onClick={() => setPrdUploadOpen(true)}
+            variant="outline"
+            className="flex-1 sm:flex-none touch-manipulation"
+          >
+            <FileUp className="mr-2 h-4 w-4" />
+            <span className="sm:hidden">Upload PRD</span>
+            <span className="hidden sm:inline">Upload PRD</span>
+          </Button>
+          
           <Button
             onClick={handleGenerateArtifacts}
             disabled={isGenerating}
@@ -336,6 +349,15 @@ ${documentTexts || 'No documents'}
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* PRD Upload Dialog */}
+      {projectId && (
+        <PRDUploadDialog
+          open={prdUploadOpen}
+          onOpenChange={setPrdUploadOpen}
+          projectId={projectId}
+        />
+      )}
     </div>
   );
 }

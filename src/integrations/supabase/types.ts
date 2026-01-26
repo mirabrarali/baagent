@@ -263,6 +263,7 @@ export type Database = {
           embedding: string | null
           id: string
           metadata: Json | null
+          project_id: string
         }
         Insert: {
           chunk_index?: number
@@ -272,6 +273,7 @@ export type Database = {
           embedding?: string | null
           id?: string
           metadata?: Json | null
+          project_id: string
         }
         Update: {
           chunk_index?: number
@@ -281,6 +283,7 @@ export type Database = {
           embedding?: string | null
           id?: string
           metadata?: Json | null
+          project_id?: string
         }
         Relationships: [
           {
@@ -288,6 +291,13 @@ export type Database = {
             columns: ["document_id"]
             isOneToOne: false
             referencedRelation: "documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "knowledge_chunks_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
             referencedColumns: ["id"]
           },
         ]

@@ -6,6 +6,14 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
+// AI Configuration
+const AI_CONFIG = {
+  gateway: "https://ai.gateway.lovable.dev/v1/chat/completions",
+  model: "google/gemini-3-flash-preview",
+  chunkSize: 1000,
+  chunkOverlap: 200,
+};
+
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
@@ -35,38 +43,55 @@ serve(async (req) => {
       });
     }
 
-    // Extract key information using AI
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY not configured");
 
-    const extractionPrompt = `Extract and summarize key information from this document content. 
-Focus on:
-- Project goals and objectives
-- User requirements and personas
-- Technical requirements
-- Constraints and limitations
-- Success metrics
+    console.log(`[Ingest] Starting document ingestion for ${documentId}`);
 
-Document content:
+    // Step 1: Extract and analyze content with AI
+    const analysisPrompt = `Analyze this document and extract structured information:
+
+DOCUMENT:
 ${content?.substring(0, 15000) || "No content provided"}
 
-Return a structured summary that can be used for PRD generation.`;
+Extract and organize:
+1. PROJECT GOALS: Main objectives and success criteria
+2. USER REQUIREMENTS: Who uses this, what they need
+3. TECHNICAL REQUIREMENTS: Technology, integrations, constraints
+4. FEATURES: Specific features or capabilities mentioned
+5. RISKS: Potential risks or challenges
+6. METRICS: Success metrics or KPIs
 
-    const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+Provide a comprehensive, well-organized summary.`;
+
+    const analysisResponse = await fetch(AI_CONFIG.gateway, {
       method: "POST",
       headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: "google/gemini-2.5-flash",
-        messages: [{ role: "user", content: extractionPrompt }],
+        model: AI_CONFIG.model,
+        messages: [
+          { role: "system", content: "You are a document analysis expert. Extract key information for PRD generation." },
+          { role: "user", content: analysisPrompt }
+        ],
+        temperature: 0.3,
       }),
     });
 
-    if (!response.ok) throw new Error(`AI error: ${response.status}`);
+    if (!analysisResponse.ok) {
+      const status = analysisResponse.status;
+      if (status === 429) {
+        return new Response(JSON.stringify({ error: "Rate limit exceeded" }), { status: 429, headers: corsHeaders });
+      }
+      if (status === 402) {
+        return new Response(JSON.stringify({ error: "Usage limit reached" }), { status: 402, headers: corsHeaders });
+      }
+      throw new Error(`AI error: ${status}`);
+    }
 
-    const data = await response.json();
-    const extractedText = data.choices?.[0]?.message?.content || content;
+    const analysisData = await analysisResponse.json();
+    const extractedText = analysisData.choices?.[0]?.message?.content || content;
 
-    // Update document with extracted text
+    // Step 2: Update document with extracted text
     const { error: updateError } = await supabase
       .from("documents")
       .update({ extracted_text: extractedText })
@@ -74,20 +99,79 @@ Return a structured summary that can be used for PRD generation.`;
 
     if (updateError) throw updateError;
 
-    console.log(`Document ${documentId} ingested for project ${projectId}`);
+    // Step 3: Chunk the content for RAG
+    const chunks = chunkText(content || extractedText, AI_CONFIG.chunkSize, AI_CONFIG.chunkOverlap);
+    
+    console.log(`[Ingest] Created ${chunks.length} chunks`);
+
+    // Step 4: Store chunks (embeddings would go here in production)
+    const chunkRecords = chunks.map((chunk, index) => ({
+      document_id: documentId,
+      chunk_text: chunk,
+      chunk_index: index,
+      metadata: { source: "document_ingest", version: "1.0.0" },
+    }));
+
+    // Delete existing chunks for this document
+    await supabase
+      .from("knowledge_chunks")
+      .delete()
+      .eq("document_id", documentId);
+
+    // Insert new chunks
+    const { error: chunkError } = await supabase
+      .from("knowledge_chunks")
+      .insert(chunkRecords);
+
+    if (chunkError) {
+      console.error("[Ingest] Chunk insert error:", chunkError);
+    }
+
+    const tokenUsage = analysisData.usage;
+    console.log(`[Ingest] Complete. Tokens: ${tokenUsage?.total_tokens || 'unknown'}`);
 
     return new Response(JSON.stringify({ 
       success: true, 
       documentId,
-      extractedLength: extractedText?.length || 0 
+      extractedLength: extractedText?.length || 0,
+      chunksCreated: chunks.length,
+      tokenUsage,
     }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (error: unknown) {
-    console.error("Ingest error:", error);
+    console.error("[Ingest] Error:", error);
     const message = error instanceof Error ? error.message : "Unknown error";
     return new Response(JSON.stringify({ error: message }), {
       status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }
 });
+
+function chunkText(text: string, chunkSize: number, overlap: number): string[] {
+  if (!text || text.length <= chunkSize) return [text];
+  
+  const chunks: string[] = [];
+  let start = 0;
+  
+  while (start < text.length) {
+    let end = start + chunkSize;
+    
+    if (end < text.length) {
+      const breakPoints = ['\n\n', '.\n', '. ', '\n'];
+      for (const bp of breakPoints) {
+        const idx = text.lastIndexOf(bp, end);
+        if (idx > start + chunkSize * 0.5) {
+          end = idx + bp.length;
+          break;
+        }
+      }
+    }
+    
+    chunks.push(text.slice(start, Math.min(end, text.length)));
+    start = end - overlap;
+    if (start >= text.length) break;
+  }
+  
+  return chunks;
+}

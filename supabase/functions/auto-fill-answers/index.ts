@@ -6,6 +6,13 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
+const AI_CONFIG = {
+  gateway: "https://ai.gateway.lovable.dev/v1/chat/completions",
+  model: "google/gemini-3-flash-preview",
+  topK: 5,
+  maxRetries: 3,
+};
+
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
@@ -27,116 +34,234 @@ serve(async (req) => {
       return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401, headers: corsHeaders });
     }
 
-    const { projectId } = await req.json();
+    const { projectId, questionIds } = await req.json();
     if (!projectId) {
       return new Response(JSON.stringify({ error: "projectId required" }), { 
         status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } 
       });
     }
 
-    // Get project details
+    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
+    if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY not configured");
+
+    console.log(`[AutoFill] Starting for project ${projectId}`);
+
+    // Step 1: Get project details
     const { data: project, error: projError } = await supabase
       .from("projects")
       .select("*")
       .eq("id", projectId)
+      .is("deleted_at", null)
       .single();
 
     if (projError) throw projError;
 
-    // Get all documents for context
+    // Step 2: Get documents and their extracted text
     const { data: documents } = await supabase
       .from("documents")
-      .select("file_name, extracted_text")
-      .eq("project_id", projectId);
+      .select("id, file_name, extracted_text")
+      .eq("project_id", projectId)
+      .is("deleted_at", null);
 
-    // Get all questions
-    const { data: questions, error: qError } = await supabase
+    // Step 3: Get knowledge chunks for RAG
+    const documentIds = documents?.map(d => d.id) || [];
+    let chunks: any[] = [];
+    
+    if (documentIds.length > 0) {
+      const { data: chunkData } = await supabase
+        .from("knowledge_chunks")
+        .select("chunk_text, document_id, chunk_index")
+        .in("document_id", documentIds)
+        .order("chunk_index")
+        .limit(AI_CONFIG.topK * 3);
+      
+      chunks = chunkData || [];
+    }
+
+    // Step 4: Get questions to answer
+    let questionsQuery = supabase
       .from("questions")
       .select("id, question_text, category_id, description")
       .order("display_order");
 
+    if (questionIds?.length) {
+      questionsQuery = questionsQuery.in("id", questionIds);
+    }
+
+    const { data: questions, error: qError } = await questionsQuery;
     if (qError) throw qError;
 
-    // Build context from project and documents
-    const projectContext = `
-Project: ${project.name}
-Domain: ${project.domain || "Not specified"}
-Description: ${project.description || "Not provided"}
-Problem Statement: ${project.problem_statement || "Not provided"}
-Target Users: ${project.target_users || "Not specified"}
-Constraints: ${project.constraints || "None specified"}
-Timeline: ${project.timeline_goal || "Not specified"}
+    // Step 5: Build comprehensive context
+    const context = buildContext(project, documents || [], chunks);
 
-Document Knowledge:
-${documents?.map(d => `[${d.file_name}]: ${d.extracted_text?.substring(0, 2000) || "No text extracted"}`).join("\n\n") || "No documents uploaded"}
-`;
-
-    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-    if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY not configured");
-
-    // Generate answers for all questions
-    const prompt = `Based on the following project context, answer these questions for a PRD.
-For each question, provide:
-1. A clear, specific answer based on the available information
-2. A confidence level (high/medium/low) based on how much evidence supports the answer
+    // Step 6: Call AI with tool calling for structured output
+    const prompt = `Based on this project context, answer the following questions for a PRD.
 
 PROJECT CONTEXT:
-${projectContext}
+${context}
 
-QUESTIONS:
-${questions?.map((q, i) => `${i + 1}. ${q.question_text}`).join("\n")}
+QUESTIONS TO ANSWER:
+${questions?.map((q, i) => `${i + 1}. ${q.question_text}`).join('\n')}
 
-Respond in JSON format:
-{
-  "answers": [
-    {"questionId": "id", "answer": "your answer", "confidence": "high|medium|low"}
-  ]
-}
+For each question, provide:
+1. A clear, specific answer based on available information
+2. Citations from source documents when applicable
+3. Confidence level: high (explicit info), medium (inferred), low (assumption)
+4. Any assumptions made`;
 
-If information is not available, provide a reasonable placeholder answer with "low" confidence.`;
-
-    const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    const response = await fetch(AI_CONFIG.gateway, {
       method: "POST",
       headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: "google/gemini-2.5-flash",
-        messages: [{ role: "user", content: prompt }],
-        response_format: { type: "json_object" },
+        model: AI_CONFIG.model,
+        messages: [
+          { 
+            role: "system", 
+            content: "You are a PRD assistant. Answer questions with specificity, cite sources, and indicate confidence levels." 
+          },
+          { role: "user", content: prompt }
+        ],
+        tools: [{
+          type: "function",
+          function: {
+            name: "submit_answers",
+            description: "Submit answers to the PRD questions",
+            parameters: {
+              type: "object",
+              properties: {
+                answers: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      questionIndex: { type: "number" },
+                      answer: { type: "string" },
+                      confidence: { type: "string", enum: ["high", "medium", "low"] },
+                      citations: { type: "array", items: { type: "string" } },
+                      assumptions: { type: "array", items: { type: "string" } }
+                    },
+                    required: ["questionIndex", "answer", "confidence"]
+                  }
+                }
+              },
+              required: ["answers"]
+            }
+          }
+        }],
+        tool_choice: { type: "function", function: { name: "submit_answers" } },
+        temperature: 0.3,
       }),
     });
 
-    if (!response.ok) throw new Error(`AI error: ${response.status}`);
-
-    const data = await response.json();
-    const parsed = JSON.parse(data.choices?.[0]?.message?.content || '{"answers":[]}');
-
-    // Upsert answers to database
-    const answersToUpsert = questions?.map((q, i) => ({
-      project_id: projectId,
-      question_id: q.id,
-      ai_generated_answer: parsed.answers[i]?.answer || null,
-      confidence: parsed.answers[i]?.confidence || "low",
-    })) || [];
-
-    for (const answer of answersToUpsert) {
-      await supabase
-        .from("project_answers")
-        .upsert(answer, { onConflict: "project_id,question_id" });
+    if (!response.ok) {
+      const status = response.status;
+      if (status === 429) {
+        return new Response(JSON.stringify({ error: "Rate limit exceeded" }), { status: 429, headers: corsHeaders });
+      }
+      if (status === 402) {
+        return new Response(JSON.stringify({ error: "Usage limit reached" }), { status: 402, headers: corsHeaders });
+      }
+      throw new Error(`AI error: ${status}`);
     }
 
-    console.log(`Auto-filled ${answersToUpsert.length} answers for project ${projectId}`);
+    const data = await response.json();
+    
+    // Parse tool call response
+    let parsed: { answers: any[] };
+    const toolCall = data.choices?.[0]?.message?.tool_calls?.[0];
+    
+    if (toolCall) {
+      parsed = JSON.parse(toolCall.function.arguments);
+    } else {
+      // Fallback: try to parse from content
+      const content = data.choices?.[0]?.message?.content || '{"answers":[]}';
+      parsed = JSON.parse(content);
+    }
+
+    // Step 7: Upsert answers to database
+    const upsertResults = [];
+    
+    for (const ans of parsed.answers || []) {
+      const question = questions?.[ans.questionIndex];
+      if (!question) continue;
+
+      const { data: existing } = await supabase
+        .from("project_answers")
+        .select("id")
+        .eq("project_id", projectId)
+        .eq("question_id", question.id)
+        .maybeSingle();
+
+      const answerData = {
+        project_id: projectId,
+        question_id: question.id,
+        ai_generated_answer: ans.answer,
+        confidence: ans.confidence as "high" | "medium" | "low",
+        citations: ans.citations || [],
+      };
+
+      if (existing) {
+        await supabase
+          .from("project_answers")
+          .update(answerData)
+          .eq("id", existing.id);
+      } else {
+        await supabase
+          .from("project_answers")
+          .insert(answerData);
+      }
+
+      upsertResults.push({
+        questionId: question.id,
+        confidence: ans.confidence,
+        hasCitations: (ans.citations?.length || 0) > 0,
+      });
+    }
+
+    const tokenUsage = data.usage;
+    console.log(`[AutoFill] Complete. ${upsertResults.length} answers. Tokens: ${tokenUsage?.total_tokens || 'unknown'}`);
 
     return new Response(JSON.stringify({ 
       success: true, 
-      answersGenerated: answersToUpsert.length 
+      answersGenerated: upsertResults.length,
+      results: upsertResults,
+      tokenUsage,
     }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (error: unknown) {
-    console.error("Auto-fill error:", error);
+    console.error("[AutoFill] Error:", error);
     const message = error instanceof Error ? error.message : "Unknown error";
     return new Response(JSON.stringify({ error: message }), {
       status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }
 });
+
+function buildContext(project: any, documents: any[], chunks: any[]): string {
+  let context = `PROJECT: ${project?.name || "Unnamed"}
+DOMAIN: ${project?.domain || "Not specified"}
+DESCRIPTION: ${project?.description || "No description"}
+PROBLEM STATEMENT: ${project?.problem_statement || "Not provided"}
+TARGET USERS: ${project?.target_users || "Not specified"}
+CONSTRAINTS: ${project?.constraints || "None"}
+TIMELINE: ${project?.timeline_goal || "Not specified"}
+
+`;
+
+  if (documents?.length) {
+    context += `DOCUMENT SUMMARIES:\n`;
+    documents.forEach(d => {
+      context += `[${d.file_name}]:\n${d.extracted_text?.substring(0, 2000) || "No content"}\n\n`;
+    });
+  }
+
+  if (chunks?.length) {
+    context += `RELEVANT KNOWLEDGE CHUNKS:\n`;
+    chunks.slice(0, 10).forEach((c, i) => {
+      context += `[Chunk ${i + 1}]: ${c.chunk_text?.substring(0, 500)}\n`;
+    });
+  }
+
+  return context;
+}
